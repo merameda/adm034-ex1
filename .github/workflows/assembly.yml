@@ -1,0 +1,232 @@
+name: Vehicle Assembly
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  start:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Print start message
+        run: echo "Starting assembly of the vehicles"
+
+  build_car:
+    needs: start
+    runs-on: ubuntu-latest
+    steps:
+      - name: Assemble car
+        run: |
+          mkdir -p build
+          echo "Chassis" > build/car.txt
+          echo "Engine" >> build/car.txt
+          echo "Wheels" >> build/car.txt
+          echo "Body Frame and Doors" >> build/car.txt
+          echo "Lights and Indicators" >> build/car.txt
+          echo "Winter wheels for car" > build/spare_parts_car.txt
+          echo "Invoice for car" > build/invoice_car.txt
+          echo "Car Assembly Completed!"
+          cat build/car.txt
+
+      - name: Upload car artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: car-files
+          path: |
+            build/car.txt
+            build/spare_parts_car.txt
+          retention-days: 1
+
+  build_motorbike:
+    needs: start
+    runs-on: ubuntu-latest
+    steps:
+      - name: Assemble motorbike
+        run: |
+          mkdir -p build
+          echo "Frame" > build/motorbike.txt
+          echo "Engine" >> build/motorbike.txt
+          echo "Wheels" >> build/motorbike.txt
+          echo "Handlebars" >> build/motorbike.txt
+          echo "Seat" >> build/motorbike.txt
+          echo "Fuel Tank" >> build/motorbike.txt
+          echo "Winter wheels for motorbike" > build/spare_parts_motorbike.txt
+          echo "Invoice for motorbike" > build/invoice_motorbike.txt
+          echo "Motorbike Assembly Completed!"
+          cat build/motorbike.txt
+
+      - name: Upload motorbike artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: motorbike-files
+          path: |
+            build/motorbike.txt
+            build/spare_parts_motorbike.txt
+          retention-days: 1
+
+  build_truck:
+    needs: start
+    runs-on: ubuntu-latest
+    steps:
+      - name: Assemble truck
+        run: |
+          mkdir -p build
+          echo "Chassis" > build/truck.txt
+          echo "Engine" >> build/truck.txt
+          echo "Wheels" >> build/truck.txt
+          echo "Cargo Bed" >> build/truck.txt
+          echo "Cabin" >> build/truck.txt
+          echo "Winter wheels for truck" > build/spare_parts_truck.txt
+          echo "Invoice for truck" > build/invoice_truck.txt
+          echo "Truck Assembly Completed!"
+          cat build/truck.txt
+
+      - name: Upload truck artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: truck-files
+          path: |
+            build/truck.txt
+            build/spare_parts_truck.txt
+          retention-days: 1
+
+  test_car:
+    needs: build_car
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download car artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: car-files
+          path: build/
+
+      - name: Test car
+        run: |
+          test -f build/car.txt
+          grep "Engine" build/car.txt
+          grep "car" build/spare_parts_car.txt
+          echo "Car tests passed!"
+
+  test_motorbike:
+    needs: build_motorbike
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download motorbike artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: motorbike-files
+          path: build/
+
+      - name: Test motorbike
+        run: |
+          test -f build/motorbike.txt
+          grep "Fuel Tank" build/motorbike.txt
+          grep "motorbike" build/spare_parts_motorbike.txt
+          echo "Motorbike tests passed!"
+
+  test_truck:
+    needs: build_truck
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download truck artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: truck-files
+          path: build/
+
+      - name: Test truck
+        run: |
+          test -f build/truck.txt
+          grep "Cargo Bed" build/truck.txt
+          grep "truck" build/spare_parts_truck.txt
+          echo "Truck tests passed!"
+
+  test_all:
+    needs: [build_car, build_motorbike, build_truck]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v7
+        with:
+          path: build/
+          merge-multiple: true
+
+      - name: Verify all vehicles
+        run: |
+          test -f build/car.txt
+          test -f build/motorbike.txt
+          test -f build/truck.txt
+          test ! -f build/invoice_car.txt
+          test ! -f build/invoice_motorbike.txt
+          test ! -f build/invoice_truck.txt
+          echo "All vehicles present, no invoices leaked!"
+
+  deploy_car:
+    needs: test_car
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download car artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: car-files
+          path: build/
+
+      - name: Deploy car
+        run: |
+          echo "Deploying car to production"
+          cat build/car.txt
+
+      - name: Upload failure artifact
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: car-files-failure
+          path: build/car.txt
+          retention-days: 3
+
+  deploy_motorbike:
+    needs: test_motorbike
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download motorbike artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: motorbike-files
+          path: build/
+
+      - name: Deploy motorbike
+        run: |
+          echo "Deploying motorbike to production"
+          cat build/motorbike.txt
+
+      - name: Upload failure artifact
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: motorbike-files-failure
+          path: build/motorbike.txt
+          retention-days: 3
+
+  deploy_truck:
+    needs: test_truck
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download truck artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: truck-files
+          path: build/
+
+      - name: Deploy truck
+        run: |
+          echo "Deploying truck to production"
+          cat build/truck.txt
+
+      - name: Upload failure artifact
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: truck-files-failure
+          path: build/truck.txt
+          retention-days: 3
